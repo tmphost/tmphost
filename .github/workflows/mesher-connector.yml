@@ -1,0 +1,68 @@
+# Copyright 2026 Contextual, Inc. https://tmphost.io
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: mesher remote connector
+
+# remote-connector.json at the repository root, with the repository's
+# mesher-remote-connector topic, lists this server in the mesher.sh public
+# catalog (github.com/agentrq/mesher-connectors). This checks the file with
+# the catalog's own rules (scripts/catalog-rules.mjs, pinned by commit) and
+# that it names the server the MCP Registry advertises.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'remote-connector.json'
+      - 'server.json'
+      - '.github/workflows/mesher-connector.yml'
+  pull_request:
+    paths:
+      - 'remote-connector.json'
+      - 'server.json'
+      - '.github/workflows/mesher-connector.yml'
+  workflow_dispatch:
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # agentrq/mesher-connectors main on 2026-12-06.
+  MESHER_CONNECTORS_SHA: 2e1b77f9fee82dccd6b57b77a8a26787079ed4cc
+
+jobs:
+  validate:
+    name: Validate remote-connector.json
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Download the catalog rules
+        run: >-
+          curl --fail --location --silent --show-error
+          --output "$RUNNER_TEMP/catalog-rules.mjs"
+          "https://raw.githubusercontent.com/agentrq/mesher-connectors/${MESHER_CONNECTORS_SHA}/scripts/catalog-rules.mjs"
+
+      - name: Check the file as the catalog reads it
+        run: |
+          node --input-type=module - <<'JS'
+          import { readFileSync } from 'node:fs'
+          const { parseRemoteFile } = await import(`${process.env.RUNNER_TEMP}/catalog-rules.mjs`)
+          const parsed = parseRemoteFile(readFileSync('remote-connector.json', 'utf8'))
+          if (!parsed.ok) throw new Error(parsed.reason)
+          if (parsed.warnings.length > 0) throw new Error(parsed.warnings.join('\n'))
+          const server = JSON.parse(readFileSync('server.json', 'utf8'))
+          if (parsed.remote.url !== server.remotes[0].url) {
+            throw new Error(`remote-connector.json names ${parsed.remote.url}, server.json ${server.remotes[0].url}`)
+          }
+          if (parsed.remote.name !== 'tmphost') throw new Error(`name is "${parsed.remote.name}", not "tmphost"`)
+          console.log(JSON.stringify(parsed.remote, null, 2))
+          JS
