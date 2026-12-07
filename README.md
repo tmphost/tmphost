@@ -196,6 +196,22 @@ Enable `tmphost` in **Cursor Settings → Tools & MCP** and sign in through the
 browser. CI checks the plugin against the marketplace's submission checklist
 and probes the server's OAuth discovery; see [plugin/cursor](plugin/cursor/README.md).
 
+## mesher.sh remote connector
+
+[remote-connector.json](remote-connector.json) and the repository's
+`mesher-remote-connector` topic list the MCP server in the
+[mesher.sh](https://mesher.sh) public catalog
+([agentrq/mesher-connectors](https://github.com/agentrq/mesher-connectors)),
+filed under productivity › cloud-storage. Nothing is built: mesher points at
+`https://mcp.tmphost.io/mcp` and signs in with the server's OAuth.
+
+```sh
+mesher install https://mcp.tmphost.io/mcp
+```
+
+CI checks the file with the catalog's own rules and that it names the same
+URL as `server.json` and the plugins.
+
 ## Development
 
 ```sh
